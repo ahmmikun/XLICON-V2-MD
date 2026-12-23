@@ -295,11 +295,16 @@ async function startBot() {
                     try {
                         const plugin = require(path.join(pluginPath, file));
                         if (plugin.name && typeof plugin.execute === 'function') {
-                            plugins.set(plugin.name.toLowerCase(), plugin);
+                            const register = (command) => {
+                                const key = String(command).toLowerCase();
+                                if (plugins.has(key) && plugins.get(key) !== plugin) {
+                                    console.warn(`[plugins] duplicate command ".${key}" in ${file} (${plugin.name}) overwrites an earlier registration`);
+                                }
+                                plugins.set(key, plugin);
+                            };
+                            register(plugin.name);
                             if (Array.isArray(plugin.aliases)) {
-                                plugin.aliases.forEach(alias => {
-                                    plugins.set(alias.toLowerCase(), plugin);
-                                });
+                                plugin.aliases.forEach(register);
                             }
                             console.log(`Loaded plugin: ${plugin.name}`);
                         } else {
