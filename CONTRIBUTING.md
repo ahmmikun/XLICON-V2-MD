@@ -6,7 +6,7 @@ Thank you for your interest in contributing to **XLICON-V2-MD**! We welcome all 
 
 ## Code of Conduct
 
-By participating in this project, you agree to abide by our [Code of Conduct](file:///d:/BOTS-DATA/XLICON-V2-MD/CODE_OF_CONDUCT.md). Please treat all members of the community with respect and courtesy.
+By participating in this project, you agree to abide by our [Code of Conduct](./CODE_OF_CONDUCT.md). Please treat all members of the community with respect and courtesy.
 
 ---
 
@@ -60,9 +60,10 @@ Follow these steps to set up the project locally:
    ```
 
 4. **Configure your environment**:
-   - Create or update `.env` or `config.js` with your test credentials.
+   - Copy `.env.example` to `.env` and set `SESSION_ID` (and optionally `PORT`). Leave `SESSION_ID` empty to pair via QR code instead.
+   - If you need a `config.js`, copy `config.example.js` and fill in your own IDs.
    - Obtain a test session ID.
-   - **Never commit your session credentials or `.env` file.**
+   - **Never commit your real `.env`, session credentials, or personal IDs.** Note that `config.js` is tracked in this repo even though it appears in `.gitignore`, so double-check your diff before committing.
 
 5. **Run the bot locally**:
    ```bash
