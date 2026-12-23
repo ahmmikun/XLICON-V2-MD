@@ -32,7 +32,30 @@ async function getGroupMetadata(sock, jid) {
 }
 
 function normalizeJid(jid = '') {
-    return String(jid).split(':')[0]
+    // Bare localpart, so '123:4@lid', '123@lid' and '123' all become '123'.
+    // (Splitting on ':' first would truncate '123:4@lid' to just '123'
+    // and lose the domain, breaking device-suffixed comparisons.)
+    return String(jid || '').split('@')[0].split(':')[0]
+}
+
+function jidCandidates(...values) {
+    const out = new Set()
+    for (const value of values) {
+        const normalized = normalizeJid(value)
+        if (normalized) out.add(normalized)
+    }
+    return out
+}
+
+function participantCandidates(participant) {
+    // Baileys v7 participants may carry any of id/jid (LID) and
+    // lid/phoneNumber (phone) forms — match on all of them.
+    return jidCandidates(
+        participant?.id,
+        participant?.jid,
+        participant?.lid,
+        participant?.phoneNumber
+    )
 }
 
 function getNumberFromJid(jid = '') {
@@ -127,17 +150,26 @@ async function serializeMessage(sock, msg) {
         : []
 
     const senderNormalized = normalizeJid(sender)
-    const botNormalized = normalizeJid(sock.user?.id || sock.user?.lid || '')
     const senderNumber = getNumberFromJid(sender)
 
+    // A user can show up in LID form in one place and phone form in another.
+    // Collect every known identity form (including Baileys' *Alt key fields)
+    // and match participants against the whole set instead of a single JID.
+    const senderCandidates = jidCandidates(
+        sender,
+        msg.key?.participantAlt,
+        msg.key?.remoteJidAlt
+    )
+    const botCandidates = jidCandidates(sock.user?.id, sock.user?.lid)
+
     const participantData = groupParticipants.find(p => {
-        const pid = normalizeJid(p?.id || p?.jid || '')
-        return pid === senderNormalized
+        const candidates = participantCandidates(p)
+        return [...senderCandidates].some(id => candidates.has(id))
     })
 
     const botData = groupParticipants.find(p => {
-        const pid = normalizeJid(p?.id || p?.jid || '')
-        return pid === botNormalized
+        const candidates = participantCandidates(p)
+        return [...botCandidates].some(id => candidates.has(id))
     })
 
     const groupOwnerId = normalizeJid(
@@ -152,8 +184,8 @@ async function serializeMessage(sock, msg) {
     const isBotAdmin = isGroup ? !!botData?.admin : false
 
     const isGroupOwner = isGroup
-        ? senderNormalized === groupOwnerId ||
-        normalizeJid(participantData?.id || participantData?.jid || '') === groupOwnerId
+        ? (senderCandidates.has(groupOwnerId) ||
+            participantCandidates(participantData).has(groupOwnerId))
         : false
 
     let quoted
@@ -275,6 +307,9 @@ async function serializeMessage(sock, msg) {
     return {
         key: msg.key,
         id: msg.key?.id,
+        // Raw Baileys message content. Interactive-menu plugins (e.g.
+        // menu2) need this to build quoted/contextInfo payloads.
+        message: msg.message || {},
         from,
         sender,
         senderNumber,
