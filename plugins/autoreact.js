@@ -8,12 +8,7 @@ module.exports = {
         try {
             if (!m.body) return;
 
-            const owners = [
-                '25770239992037@lid',
-                '233533763772@s.whatsapp.net'
-            ];
-
-            if (owners.includes(m.sender)) {
+            if (m.isOwner) {
                 await m.react('👑');
             }
         } catch (err) {

@@ -115,13 +115,7 @@ module.exports = {
         return;
       }
 
-      const owners = [
-        '25770239992037@lid',
-        '233533763772@s.whatsapp.net',
-        '132779283087413@lid'
-      ];
-
-      const isOwner = owners.includes(m.sender);
+      const isOwner = !!m.isOwner;
 
       const instruction = `
 You are an AI voice assistant. Respond conversationally but concisely in 2-3 sentences maximum.
