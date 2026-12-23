@@ -315,6 +315,9 @@ async function startBot() {
                     }
                 }
                 console.log(`Total plugins loaded: ${plugins.size}`);
+                // Exposed for .menu / .menu2 / .cmdinfo so they render from the
+                // live registry instead of hardcoded command lists.
+                global.pluginRegistry = plugins;
             } catch (error) {
                 console.error('Error loading plugins:', error);
             }
