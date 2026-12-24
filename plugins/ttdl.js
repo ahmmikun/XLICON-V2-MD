@@ -4,6 +4,7 @@ const fs = require('fs');
 module.exports = {
     name: 'tiktok',
     description: 'Download TikTok videos without watermark',
+    cooldown: 10,
     aliases: ['tt', 'tiktokdl', 'ttdl'],
     tags: ['downloader'],
     command: /^\.?(tiktok|tt|tiktokdl|ttdl)$/i,

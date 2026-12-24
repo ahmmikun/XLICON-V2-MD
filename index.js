@@ -25,6 +25,7 @@ const { sendButtons, sendInteractiveMessage } = require('gifted-btns');
 const { getSession } = require('./lib/fetchSession.js')
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadMediaMessage, generateWAMessageContent, generateWAMessageFromContent, generateMessageID, prepareWAMessageMedia, fetchLatestWaWebVersion, proto, generateProfilePicture, Browsers } = require('@whiskeysockets/baileys');
 const serializeMessage = require('./handler.js');
+const { checkGlobalCooldown, checkPluginCooldown } = require('./lib/cooldown.js');
 const JimpImport = require('jimp');
 
 const Jimp =
@@ -414,6 +415,25 @@ async function startBot() {
 
                         console.log(`[cmd] .${commandName} from ${m.sender} in ${m.from}${plugin ? '' : ' (unknown command)'}`);
                         if (plugin) {
+                            // Cooldowns (ported from Pluto): global 30s per user
+                            // (admins/owners/devs exempt), then the plugin's own
+                            // `cooldown` seconds if it sets one (owners/devs exempt).
+                            if (!(m.isOwner || m.isDev || m.isAdmin)) {
+                                const globalCd = checkGlobalCooldown(m.sender, commandName);
+                                if (!globalCd.ok) {
+                                    await m.reply(`⏳ Slow down! Wait ${globalCd.wait}s`);
+                                    continue;
+                                }
+                            }
+                            const pluginCdSecs = parseInt(plugin.cooldown) || 0;
+                            if (pluginCdSecs > 0 && !(m.isOwner || m.isDev)) {
+                                const pluginCd = checkPluginCooldown(m.sender, plugin.name, pluginCdSecs);
+                                if (!pluginCd.ok) {
+                                    await m.reply(`⏳ Slow down! Wait ${pluginCd.wait}s`);
+                                    continue;
+                                }
+                            }
+
                             try {
                                 await plugin.execute(sock, m, args);
                             } catch (err) {

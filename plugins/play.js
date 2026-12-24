@@ -4,6 +4,7 @@ const pix = require('pixcore');
 module.exports = {
     name: 'play',
     description: 'Search YouTube and choose MP3 or MP4 to download',
+    cooldown: 15,
     aliases: ['ytplay', 'song'],
     command: /^.?(play|ytplay|song)/i,
 

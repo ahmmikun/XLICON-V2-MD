@@ -3,6 +3,7 @@ const axios = require('axios')
 module.exports = {
     name: 'ai',
     description: 'Ask AI any question',
+    cooldown: 15,
     aliases: ['ask'],
     tags: ['ai'],
     command: /^\.?(ai|ask)/i,

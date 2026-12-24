@@ -48,6 +48,9 @@ module.exports = {
             `│ ᴀʟɪᴀsᴇs: ${aliases}`,
             `│ ᴄᴀᴛᴇɢᴏʀʏ: ${category ? `${category.icon} ${category.label}` : '-'}`,
         ];
+        if (parseInt(plugin.cooldown) > 0) {
+            lines.push(`│ ᴄᴏᴏʟᴅᴏᴡɴ: ${parseInt(plugin.cooldown)}s`);
+        }
         if (menuLib.isOwnerOnly(plugin)) {
             lines.push('│ ᴀᴄᴄᴇss: ᴏᴡɴᴇʀ ᴏɴʟʏ');
         }

@@ -3,6 +3,7 @@ const axios = require('axios');
 module.exports = {
   name: 'ai-search',
   description: 'AI-powered search using Copilot',
+  cooldown: 15,
   aliases: ['ais', 'searchai'],
   tags: ['ai', 'search'],
   command: /^\.?(ai-search|ais|searchai)/i,

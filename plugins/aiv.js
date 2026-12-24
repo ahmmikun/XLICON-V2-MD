@@ -48,6 +48,7 @@ async function getTTSBuffer(text, lang = 'en') {
 module.exports = {
   name: 'aivoice',
   description: 'AI voice search with audio response',
+  cooldown: 20,
   aliases: ['aiv', 'voiceai', 'aisv'],
   tags: ['ai', 'voice', 'search'],
   command: /^\.?(aiv|aivoice|voiceai|aisv)/i,
