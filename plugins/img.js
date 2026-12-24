@@ -3,7 +3,7 @@ const axios = require('axios');
 module.exports = {
     name: 'img',
     description: 'Search and send images',
-    aliases: ['image', 'pic'],
+    aliases: ['image', 'pic', 'pin', 'pinterest'],
     tags: ['tools'],
     command: /^\.?(img|image|pic)/i,
 
