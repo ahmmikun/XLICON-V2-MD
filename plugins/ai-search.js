@@ -11,13 +11,7 @@ module.exports = {
     try {
      
       await m.react('🤖');
-      const owners = [
-        '25770239992037@lid',
-        '233533763772@s.whatsapp.net',
-        '132779283087413@lid'
-      ];
-
-      const isOwner = owners.includes(m.sender);
+      const isOwner = !!m.isOwner;
 
       if (!args[0]) {
         return m.reply('Usage: .ai-search <query>');

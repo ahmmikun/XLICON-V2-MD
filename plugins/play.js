@@ -4,8 +4,8 @@ const pix = require('pixcore');
 module.exports = {
     name: 'play',
     description: 'Search YouTube and choose MP3 or MP4 to download',
-    aliases: ['yt', 'song'],
-    command: /^.?(play|yt|song)/i,
+    aliases: ['ytplay', 'song'],
+    command: /^.?(play|ytplay|song)/i,
 
     async execute(sock, m, args) {
         await m.react('🎧');

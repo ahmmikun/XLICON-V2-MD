@@ -1,4 +1,21 @@
 const axios = require('axios');
+const menuLib = require('../lib/menu');
+
+const IMAGE_CACHE_TTL = 10 * 60 * 1000;
+let cachedImage = null;
+let cachedAt = 0;
+
+async function loadMenuImage() {
+    if (!global.menuImage) return null;
+    if (cachedImage && Date.now() - cachedAt < IMAGE_CACHE_TTL) return cachedImage;
+    const { data } = await axios.get(global.menuImage, {
+        responseType: 'arraybuffer',
+        timeout: 5000,
+    });
+    cachedImage = Buffer.from(data);
+    cachedAt = Date.now();
+    return cachedImage;
+}
 
 module.exports = {
     name: 'menu',
@@ -7,9 +24,8 @@ module.exports = {
 
     async execute(sock, m) {
         await m.react('✔️');
-        
-        const prefix = global.BOT_PREFIX || '.';
 
+        const prefix = global.BOT_PREFIX || '.';
         const now = new Date();
 
         const date = now.toLocaleDateString('en-GB', {
@@ -27,109 +43,33 @@ module.exports = {
             timeZone: 'Africa/Accra'
         });
 
-        const botOwner = global.ownerName || 'ABZTECH';
-        const user = m.pushName || m.sender?.split('@')[0] || 'User';
-        const Founder = 'ahmmikun';
+        const opts = {
+            prefix,
+            user: m.pushName || m.sender?.split('@')[0] || 'User',
+            ownerName: global.ownerName || 'ABZTECH',
+            founder: 'ahmmikun',
+            date,
+            time: `${time} (GMT)`,
+            uptime: menuLib.formatUptime(process.uptime()),
+            isOwner: !!(m.isOwner || m.isDev),
+        };
 
-        const menuText = `
-┌─ム xʟɪᴄᴏɴ ᴍᴜʟᴛɪᴅᴇᴠɪᴄᴇ
-│ *ғᴏᴜɴᴅᴇʀ:* ${Founder}
-│ *ᴏᴡɴᴇʀ:* ${botOwner}
-│ *ᴜsᴇʀ:* ${user}
-│ *ᴅᴀᴛᴇ:* ${date}
-│ *ᴛɪᴍᴇ:* ${time} (GMT)
-│ *ᴘʀᴇғɪx:* ${prefix}
-╰──────────────────╯
-
-┌─ム ᴀᴠᴀɪʟᴀʙʟᴇ ᴄᴏᴍᴍᴀɴᴅs
-│
-├─ム *ɢᴇɴᴇʀᴀʟ*
-│ ᪣ ${prefix}ᴀʟɪᴠᴇ
-│ ᪣ ${prefix}ᴘɪɴɢ
-│ ᪣ ${prefix}ᴜᴘᴛɪᴍᴇ
-│ ᪣ ${prefix}ᴏᴡɴᴇʀ
-│ ᪣ ${prefix}ɢᴜɪᴅᴇ
-│ ᪣ ${prefix}ᴍᴇɴᴜ2
-│
-├─ム *ᴅᴏᴡɴʟᴏᴀᴅᴇʀs*
-│ ᪣ ${prefix}ᴛɪᴋᴛᴏᴋ / ${prefix}ᴛᴛ
-│ ᪣ ${prefix}ʏᴛᴍᴘ3
-│ ᪣ ${prefix}ɪɢ
-│ ᪣ ${prefix}ᴘʟᴀʏ
-│
-├─ム *ᴛᴏᴏʟs*
-│ ᪣ ${prefix}sᴛɪᴄᴋᴇʀ
-│ ᪣ ${prefix}ᴏᴄʀ
-│ ᪣ ${prefix}ᴡʀɪᴛᴇ
-│ ᪣ ${prefix}ᴛᴛs
-│ ᪣ ${prefix}ᴘᴏʟʟ
-│ ᪣ ${prefix}sʜᴀᴢᴀᴍ
-│ ᪣ ${prefix}ᴛᴇxᴛᴘʀᴏ
-│ ᪣ ${prefix}ᴄʜɪᴅ
-│
-├─ム *ᴀɪ*
-│ ᪣ ${prefix}ᴀɪ
-│ ᪣ ${prefix}ᴀɪ-sᴇᴀʀᴄʜ
-│ ᪣ ${prefix}ᴀɪᴠ
-│ ᪣ ${prefix}ɢᴇɴ
-│
-├─ム *ғᴜɴ*
-│ ᪣ ${prefix}ʙʟᴜᴇ
-│ ᪣ ${prefix}ғʟᴀɢ
-│
-├─ム *ɴᴇᴡ*
-│ ᪣ ${prefix}ʜɪᴅᴇ
-│ ᪣ ${prefix}ɢᴜᴇssɢᴇɴᴅᴇʀ
-│ ᪣ ${prefix}ᴀɢᴇᴄᴀʟᴄᴜʟᴀᴛᴏʀ
-│ ᪣ ${prefix}sᴛʏʟᴇ
-│
-├─ム *ꜱᴇᴀʀᴄʜ*
-│ ᪣ ${prefix}ᴡᴇᴀᴛʜᴇʀ
-│
-├─ム *ᴀɴɪᴍᴇ*
-│ ᪣ ${prefix}ᴡᴀɪғᴜ
-│ ᪣ ${prefix}ɴᴇᴋᴏ
-│ ᪣ ${prefix}ᴋɪᴛꜱᴜɴᴇ
-│ ᪣ ${prefix}ʜᴜꜱʙᴀɴᴅᴏ
-│
-├─ム *ɢʀᴏᴜᴘ*
-│ ᪣ ${prefix}ᴛᴀɢᴀʟʟ
-│ ᪣ ${prefix}ᴀʟʟ
-│ ᪣ ${prefix}ᴛᴀɢᴍᴇ
-│ ᪣ ${prefix}ᴄᴏᴜᴘʟᴇᴘᴘ
-│ ᪣ ${prefix}ɢʀᴏᴜᴘ
-│ ᪣ ${prefix}ɢɪɴғᴏ
-│ ᪣ ${prefix}ᴀɴᴛɪɢsᴛ
-│
-├─ム *sᴛᴀᴛᴜs*
-│ ᪣ ${prefix}ɢsᴛᴀᴛᴜs
-│
-├─ム *ᴄʜᴀɴɴᴇʟ*
-│ ᪣ ${prefix}ᴄʜᴀɴɴᴇʟɪᴅ
-│
-├─ム *ᴀᴅᴍɪɴ*
-│ ᪣ ${prefix}ᴋɪᴄᴋ
-│ ᪣ ${prefix}ᴘʀᴏᴍᴏᴛᴇ
-│ ᪣ ${prefix}ᴅᴇᴍᴏᴛᴇ
-│ ᪣ ${prefix}ᴀɴᴛɪʟɪɴᴋ
-│
-╰─────────◆────────╯
-
-> 「 𝙏𝙞𝙢𝙚 - 𝙏𝙞𝙢𝙚𝙡𝙚𝙨𝙨 」
-`.trim();
+        const plugins = menuLib.registryPlugins();
+        const menuText = menuLib.buildMenuText(plugins, opts);
 
         try {
-            const imageBuffer = (await axios.get(global.menuImage, {
-                responseType: 'arraybuffer'
-            })).data;
+            const imageBuffer = await loadMenuImage();
+            if (!imageBuffer) throw new Error('no menu image configured');
 
+            // Image captions are capped at ~1024 chars, so the banner only
+            // carries the header; the full menu follows as its own message.
             await m.reply(imageBuffer, {
-                caption: menuText
+                caption: menuLib.buildMenuCaption(plugins, opts)
             });
-
+            await m.reply(menuText);
         } catch (err) {
-            console.error('Menu error:', err);
-            await m.reply('❌ Failed to load menu. Please try again later.');
+            console.error('Menu image failed, sending text only:', err.message);
+            await m.reply(menuText);
         }
     }
 };

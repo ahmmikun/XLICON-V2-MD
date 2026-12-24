@@ -97,8 +97,8 @@ function roundCorners(img) {
 }
 
 module.exports = {
-    name: 'sticker',
-    aliases: ['s', 'sr', 'stg'],
+    name: 'rsticker',
+    aliases: ['sr', 'stg'],
     description: 'Create rounded stickers with optional effects',
 
     async execute(sock, m) {
