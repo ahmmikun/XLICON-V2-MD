@@ -1,4 +1,4 @@
-const COOLDOWN_MS = 15000;
+const COOLDOWN_MS = 8000;
 const lastTrigger = new Map();
 
 const FLAVORS = [
@@ -9,15 +9,13 @@ const FLAVORS = [
     '🗡️ Arise, and let them know fear.',
 ];
 
-const bare = (jid) => String(jid || '').split('@')[0].split(':')[0];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function isBotMessage(sock, m) {
-    if (m.key?.fromMe) return true;
-    const sender = bare(m.sender);
-    if (!sender) return false;
-    return [sock?.user?.id, sock?.user?.lid].some((id) => bare(id) === sender);
-}
+// NOTE: no bot-self guard on purpose. Messages the owner sends from their
+// own phone arrive as fromMe with the bot's own sender id, so blocking
+// "bot messages" also blocks the owner testing in self-chat/groups.
+// A loop is impossible anyway: the bot's reply texts never start with
+// 'arise'/'rise' (they start with an emoji or '*').
 
 function tryTrigger(chatJid) {
     const now = Date.now();
@@ -66,8 +64,6 @@ module.exports = {
     description: 'Shadow monarch arise reaction when a message starts with "arise"/"rise" (or use .arise)',
 
     async execute(sock, m) {
-        if (isBotMessage(sock, m)) return;
-
         const trigger = tryTrigger(m.from);
         if (!trigger.ok) {
             return m.reply(`🖤 The monarch is already awake... try again in ${trigger.wait}s`);
@@ -76,12 +72,16 @@ module.exports = {
     },
 
     async onMessage(sock, m) {
-        if (isBotMessage(sock, m) || !m.text) return;
+        if (!m.text) return;
 
         const text = m.text.trim().toLowerCase();
         if (!text.startsWith('arise') && !text.startsWith('rise')) return;
 
-        if (!tryTrigger(m.from).ok) return;
+        if (!tryTrigger(m.from).ok) {
+            console.log(`[arise] cooldown active in ${m.from}, ignoring trigger from ${m.sender}`);
+            return;
+        }
+        console.log(`[arise] triggered by ${m.sender} in ${m.from}`);
         return rise(sock, m);
     },
 
