@@ -17,7 +17,9 @@ const { pipeline } = require('stream/promises');
 //   _fn  base64 filename, e.g. "Termux_v0.118.0_apkpure.com.apk"
 //   c    "<n>|<cat>|<base64("dev=..&t=apk&s=<bytes>&vn=<ver>&vc=<code>")>"
 const API_URL = 'https://api.pureapk.com/m/v3/cms/app_version';
-const MAX_BYTES = 500 * 1024 * 1024;
+// WhatsApp documents cap at 2 GB; the bot also needs disk room for the
+// download plus Baileys' encrypted copy (~2x the file), checked below.
+const MAX_BYTES = 1024 * 1024 * 1024;
 const PKG_RE = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
 
 function escapeRegExp(s) {
@@ -182,15 +184,26 @@ module.exports = {
                 `📛 ${pkg}\n` +
                 `Source: APKPure`;
 
+            if (!fs.existsSync('./temp')) fs.mkdirSync('./temp', { recursive: true });
+
             if (selected.size && selected.size > MAX_BYTES) {
                 caption += `\n\n⚠️ File is ${formatMB(selected.size)} — too large to send here. Direct link (expires soon):\n${selected.url}`;
                 return m.reply(caption);
+            }
+            if (selected.size) {
+                // Baileys encrypts to a second temp file while uploading, so
+                // the download needs ~2.2x the file size free on disk.
+                const stats = fs.statfsSync('./temp');
+                const freeBytes = stats.bavail * stats.bsize;
+                if (freeBytes < selected.size * 2.2) {
+                    caption += `\n\n⚠️ Not enough free space on the bot device (${formatMB(freeBytes)} free) for a ${formatMB(selected.size)} file. Direct link:\n${selected.url}`;
+                    return m.reply(caption);
+                }
             }
 
             caption += ext === 'xapk' ? `\n\n⚠️ XAPK bundle — install it with the APKPure app.` : '';
             await m.reply(`⬇️ Downloading ${filename} (${formatMB(selected.size)})...`);
 
-            if (!fs.existsSync('./temp')) fs.mkdirSync('./temp', { recursive: true });
             filePath = path.join('./temp', `apk_${Date.now()}.${ext}`);
 
             const fileResponse = await axios.get(selected.url, {
@@ -199,15 +212,23 @@ module.exports = {
                 maxRedirects: 5,
             });
             let downloaded = 0;
-            fileResponse.data.on('data', chunk => { downloaded += chunk.length; });
+            fileResponse.data.on('data', chunk => {
+                downloaded += chunk.length;
+                if (downloaded > MAX_BYTES) {
+                    fileResponse.data.destroy(new Error(`file exceeds ${formatMB(MAX_BYTES)} limit`));
+                }
+            });
             await pipeline(fileResponse.data, fs.createWriteStream(filePath));
 
             if (selected.size && downloaded !== selected.size) {
                 return m.reply(`❌ Download size mismatch (${formatMB(downloaded)} vs expected ${formatMB(selected.size)}). Try again.`);
             }
 
+            // Stream the file from disk: loading a large APK into a Buffer
+            // (readFileSync) OOM-kills the bot on this phone mid-upload.
+            // Baileys encrypts ({stream} media) and uploads chunk-wise.
             await sock.sendMessage(m.from, {
-                document: fs.readFileSync(filePath),
+                document: { stream: fs.createReadStream(filePath) },
                 fileName: filename,
                 mimetype: ext === 'xapk' ? 'application/xapk-package-archive' : 'application/vnd.android.package-archive',
                 caption,
