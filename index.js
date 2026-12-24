@@ -125,17 +125,31 @@ async function loadPrefix() {
         }
     }
 
+    console.log(`[WA] Command prefix: "${global.BOT_PREFIX}"`);
+
     try {
-        // Placed it here, lets hope it works
         await ensureSession();
     } catch (err) {
-        console.error('[session] failed:', err.message);
+        console.error('[session] failed:', err.message, '— continuing without a fetched session (QR/pairing on port 8000 will be used)');
     }
 
     await startBot();
 }
 
 async function startBot() {
+    if (isConnecting) {
+        console.log('[WA] startBot already in progress, skipping duplicate start');
+        return;
+    }
+    if (sock) {
+        try { sock.end(undefined); } catch {}
+        sock = null;
+    }
+    if (presenceInterval) {
+        clearInterval(presenceInterval);
+        presenceInterval = null;
+    }
+
     console.log('Starting WhatsApp Bot...');
     isConnecting = true;
 
@@ -208,6 +222,7 @@ async function startBot() {
                     : 0;
 
                 const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+                console.log(`[WA] Connection closed (status ${statusCode})${shouldReconnect ? ', reconnecting...' : ' — logged out, clearing session'}`);
 
                 if (shouldReconnect) {
                     setTimeout(async () => await startBot(), 3000);
@@ -221,6 +236,7 @@ async function startBot() {
                 botStatus = 'connected';
                 isConnecting = false;
                 latestQR = '';
+                console.log('[WA] Connected as', sock.user?.id, '| prefix:', global.BOT_PREFIX);
 
                 if (!state.creds?.registered) {
                     state.creds.registered = true;
@@ -372,37 +388,42 @@ async function startBot() {
             for (const rawMsg of messages || []) {
                 if (!rawMsg?.message) continue;
 
-                const m = await serializeMessage(sock, rawMsg);
+                try {
+                    const m = await serializeMessage(sock, rawMsg);
 
-                let blocked = false;
-                for (const plugin of new Set(plugins.values())) {
-                    if (typeof plugin.onMessage === 'function') {
-                        try { 
-                            const result = await plugin.onMessage(sock, m);
-                            if (result === true) {
-                                blocked = true;
-                                break;
+                    let blocked = false;
+                    for (const plugin of new Set(plugins.values())) {
+                        if (typeof plugin.onMessage === 'function') {
+                            try {
+                                const result = await plugin.onMessage(sock, m);
+                                if (result === true) {
+                                    blocked = true;
+                                    break;
+                                }
+                            } catch (err) {
+                                console.error(`onMessage error (${plugin.name}):`, err);
                             }
-                        } catch (err) { 
-                            console.error(`onMessage error (${plugin.name}):`, err); 
                         }
                     }
-                }
-                if (blocked) continue;
+                    if (blocked) continue;
 
-                if (m.body && m.body.startsWith(global.BOT_PREFIX)) {
-                    const args = m.body.slice(global.BOT_PREFIX.length).trim().split(/\s+/);
-                    const commandName = args.shift().toLowerCase();
-                    const plugin = plugins.get(commandName);
-            
-                    if (plugin) {
-                        try { 
-                            await plugin.execute(sock, m, args); 
-                        } catch (err) { 
-                            console.error(`Plugin error (${commandName}):`, err); 
-                            await m.reply('Error running command.'); 
+                    if (m.body && m.body.startsWith(global.BOT_PREFIX)) {
+                        const args = m.body.slice(global.BOT_PREFIX.length).trim().split(/\s+/);
+                        const commandName = args.shift().toLowerCase();
+                        const plugin = plugins.get(commandName);
+
+                        console.log(`[cmd] .${commandName} from ${m.sender} in ${m.from}${plugin ? '' : ' (unknown command)'}`);
+                        if (plugin) {
+                            try {
+                                await plugin.execute(sock, m, args);
+                            } catch (err) {
+                                console.error(`Plugin error (${commandName}):`, err);
+                                await m.reply('Error running command.');
+                            }
                         }
                     }
+                } catch (err) {
+                    console.error('[msg] failed to process message:', err.message);
                 }
             }
         });
