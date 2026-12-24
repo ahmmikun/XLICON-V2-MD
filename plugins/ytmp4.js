@@ -5,6 +5,7 @@ let lastQuality = 720;
 module.exports = {
     name: 'ymp4',
     description: 'Download YouTube video as MP4 (link or search)',
+    cooldown: 15,
     aliases: ['ytmp4', 'ytvideo'],
     tags: ['downloader'],
     command: /^\.?(ymp4|ytmp4|ytvideo)\b/i,

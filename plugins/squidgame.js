@@ -331,6 +331,7 @@ module.exports = {
     aliases: ['squid', 'sg', 'squidjoin', 'sjoin'],
     category: 'fun',
     description: 'Squid Game group survival game (lobby, red light/green light, quiz, glass bridge)',
+    cooldown: 10,
 
     async execute(sock, m, args) {
         const prefix = global.BOT_PREFIX || '.';

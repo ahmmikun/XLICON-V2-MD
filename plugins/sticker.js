@@ -133,6 +133,7 @@ function convertVideoToWebp(buffer) {
 module.exports = {
     name: "sticker",
     description: "Convert image or video to sticker with metadata",
+    cooldown: 5,
     aliases: ["s", "stiker", "sticker"],
     tags: ["convert", "sticker", "tools"],
     command: /^\.?(sticker|stiker|s)/i,

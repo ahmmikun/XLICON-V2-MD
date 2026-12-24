@@ -15,6 +15,7 @@ module.exports = {
     name: 'trivia',
     category: 'fun',
     description: 'Trivia question — answer is revealed after 20 seconds',
+    cooldown: 20,
 
     async execute(sock, m) {
         await m.react('🧠');

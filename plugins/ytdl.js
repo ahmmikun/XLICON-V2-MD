@@ -3,6 +3,7 @@ const yts = require('yt-search');
 module.exports = {
     name: 'ytmp3',
     description: 'Download YouTube audio (link or search)',
+    cooldown: 15,
     aliases: ['ytdl', 'ytaudio', 'ytdlv3'],
     tags: ['downloader'],
     command: /^.?(ytmp3|ytdl|ytaudio|ytdlv3)/i,
