@@ -62,26 +62,36 @@ function getNumberFromJid(jid = '') {
     return normalizeJid(jid).split('@')[0]
 }
 
-function checkOwner(sender = '', sockUser = {}) {
+function checkOwner(sender = '', sockUser = {}, extraIds = []) {
+    // The same person arrives as <lid>@lid in group participant fields but
+    // may be listed in global.owners by their phone JID (or vice versa).
+    // Baileys carries the other form in key.participantAlt / remoteJidAlt,
+    // so recognition must test every known candidate, not just `sender`.
+    const candidates = jidCandidates(
+        sender,
+        ...(Array.isArray(extraIds) ? extraIds : [extraIds])
+    )
+
     const owners = Array.isArray(global.owners)
         ? global.owners.map(normalizeJid)
         : []
-
-    const user = normalizeJid(sender)
 
     const botIds = [
         normalizeJid(sockUser?.id),
         normalizeJid(sockUser?.lid)
     ].filter(Boolean)
 
-    return owners.includes(user) || botIds.includes(user)
+    return [...candidates].some(id => owners.includes(id) || botIds.includes(id))
 }
 
-function checkDev(sender = '') {
+function checkDev(sender = '', extraIds = []) {
     if (!global.dev || !Array.isArray(global.dev)) return false
-    const user = normalizeJid(sender)
+    const candidates = jidCandidates(
+        sender,
+        ...(Array.isArray(extraIds) ? extraIds : [extraIds])
+    )
     const devIds = global.dev.map(normalizeJid)
-    return devIds.includes(user)
+    return [...candidates].some(id => devIds.includes(id))
 }
 
 async function serializeMessage(sock, msg) {
@@ -178,8 +188,9 @@ async function serializeMessage(sock, msg) {
         ''
     )
 
-    const isOwner = checkOwner(sender, sock.user)
-    const isDev = checkDev(sender)
+    const identityExtras = [msg.key?.participantAlt, msg.key?.remoteJidAlt]
+    const isOwner = checkOwner(sender, sock.user, identityExtras)
+    const isDev = checkDev(sender, identityExtras)
     const isAdmin = isGroup ? !!participantData?.admin : false
     const isBotAdmin = isGroup ? !!botData?.admin : false
 
