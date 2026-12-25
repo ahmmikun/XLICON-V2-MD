@@ -1,4 +1,4 @@
-const yts = require('yt-search');
+const yts = require('../lib/yts');
 
 let lastQuality = 720;
 
