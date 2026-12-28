@@ -32,66 +32,33 @@ async function getGroupMetadata(sock, jid) {
 }
 
 function normalizeJid(jid = '') {
-    // Bare localpart, so '123:4@lid', '123@lid' and '123' all become '123'.
-    // (Splitting on ':' first would truncate '123:4@lid' to just '123'
-    // and lose the domain, breaking device-suffixed comparisons.)
-    return String(jid || '').split('@')[0].split(':')[0]
-}
-
-function jidCandidates(...values) {
-    const out = new Set()
-    for (const value of values) {
-        const normalized = normalizeJid(value)
-        if (normalized) out.add(normalized)
-    }
-    return out
-}
-
-function participantCandidates(participant) {
-    // Baileys v7 participants may carry any of id/jid (LID) and
-    // lid/phoneNumber (phone) forms — match on all of them.
-    return jidCandidates(
-        participant?.id,
-        participant?.jid,
-        participant?.lid,
-        participant?.phoneNumber
-    )
+    return String(jid).split(':')[0]
 }
 
 function getNumberFromJid(jid = '') {
     return normalizeJid(jid).split('@')[0]
 }
 
-function checkOwner(sender = '', sockUser = {}, extraIds = []) {
-    // The same person arrives as <lid>@lid in group participant fields but
-    // may be listed in global.owners by their phone JID (or vice versa).
-    // Baileys carries the other form in key.participantAlt / remoteJidAlt,
-    // so recognition must test every known candidate, not just `sender`.
-    const candidates = jidCandidates(
-        sender,
-        ...(Array.isArray(extraIds) ? extraIds : [extraIds])
-    )
-
+function checkOwner(sender = '', sockUser = {}) {
     const owners = Array.isArray(global.owners)
         ? global.owners.map(normalizeJid)
         : []
+
+    const user = normalizeJid(sender)
 
     const botIds = [
         normalizeJid(sockUser?.id),
         normalizeJid(sockUser?.lid)
     ].filter(Boolean)
 
-    return [...candidates].some(id => owners.includes(id) || botIds.includes(id))
+    return owners.includes(user) || botIds.includes(user)
 }
 
-function checkDev(sender = '', extraIds = []) {
+function checkDev(sender = '') {
     if (!global.dev || !Array.isArray(global.dev)) return false
-    const candidates = jidCandidates(
-        sender,
-        ...(Array.isArray(extraIds) ? extraIds : [extraIds])
-    )
+    const user = normalizeJid(sender)
     const devIds = global.dev.map(normalizeJid)
-    return [...candidates].some(id => devIds.includes(id))
+    return devIds.includes(user)
 }
 
 async function serializeMessage(sock, msg) {
@@ -160,26 +127,17 @@ async function serializeMessage(sock, msg) {
         : []
 
     const senderNormalized = normalizeJid(sender)
+    const botNormalized = normalizeJid(sock.user?.id || sock.user?.lid || '')
     const senderNumber = getNumberFromJid(sender)
 
-    // A user can show up in LID form in one place and phone form in another.
-    // Collect every known identity form (including Baileys' *Alt key fields)
-    // and match participants against the whole set instead of a single JID.
-    const senderCandidates = jidCandidates(
-        sender,
-        msg.key?.participantAlt,
-        msg.key?.remoteJidAlt
-    )
-    const botCandidates = jidCandidates(sock.user?.id, sock.user?.lid)
-
     const participantData = groupParticipants.find(p => {
-        const candidates = participantCandidates(p)
-        return [...senderCandidates].some(id => candidates.has(id))
+        const pid = normalizeJid(p?.id || p?.jid || '')
+        return pid === senderNormalized
     })
 
     const botData = groupParticipants.find(p => {
-        const candidates = participantCandidates(p)
-        return [...botCandidates].some(id => candidates.has(id))
+        const pid = normalizeJid(p?.id || p?.jid || '')
+        return pid === botNormalized
     })
 
     const groupOwnerId = normalizeJid(
@@ -188,15 +146,14 @@ async function serializeMessage(sock, msg) {
         ''
     )
 
-    const identityExtras = [msg.key?.participantAlt, msg.key?.remoteJidAlt]
-    const isOwner = checkOwner(sender, sock.user, identityExtras)
-    const isDev = checkDev(sender, identityExtras)
+    const isOwner = checkOwner(sender, sock.user)
+    const isDev = checkDev(sender)
     const isAdmin = isGroup ? !!participantData?.admin : false
     const isBotAdmin = isGroup ? !!botData?.admin : false
 
     const isGroupOwner = isGroup
-        ? (senderCandidates.has(groupOwnerId) ||
-            participantCandidates(participantData).has(groupOwnerId))
+        ? senderNormalized === groupOwnerId ||
+        normalizeJid(participantData?.id || participantData?.jid || '') === groupOwnerId
         : false
 
     let quoted
@@ -318,9 +275,6 @@ async function serializeMessage(sock, msg) {
     return {
         key: msg.key,
         id: msg.key?.id,
-        // Raw Baileys message content. Interactive-menu plugins (e.g.
-        // menu2) need this to build quoted/contextInfo payloads.
-        message: msg.message || {},
         from,
         sender,
         senderNumber,
