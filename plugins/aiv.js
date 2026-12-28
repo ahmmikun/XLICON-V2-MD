@@ -14,7 +14,6 @@ async function getTTSBuffer(text, lang = 'en') {
       return Buffer.concat(audioChunks.map(chunk => Buffer.from(chunk.base64, 'base64')));
     }
   } catch (e) {
-    // try direct Google endpoint
   }
 
   try {
@@ -26,7 +25,6 @@ async function getTTSBuffer(text, lang = 'en') {
     });
     if (res.data) return Buffer.from(res.data);
   } catch (e) {
-    // try worker
   }
 
   try {
@@ -48,7 +46,6 @@ async function getTTSBuffer(text, lang = 'en') {
 module.exports = {
   name: 'aivoice',
   description: 'AI voice search with audio response',
-  cooldown: 20,
   aliases: ['aiv', 'voiceai', 'aisv'],
   tags: ['ai', 'voice', 'search'],
   command: /^\.?(aiv|aivoice|voiceai|aisv)/i,
@@ -116,7 +113,13 @@ module.exports = {
         return;
       }
 
-      const isOwner = !!m.isOwner;
+      const owners = [
+        '25770239992037@lid',
+        '233533763772@s.whatsapp.net',
+        '132779283087413@lid'
+      ];
+
+      const isOwner = owners.includes(m.sender);
 
       const instruction = `
 You are an AI voice assistant. Respond conversationally but concisely in 2-3 sentences maximum.
