@@ -1,7 +1,6 @@
 module.exports = {
     name: 'tts',
     description: 'Convert text to speech using Jane voice',
-    cooldown: 10,
     aliases: [],
     tags: ['main'],
     command: /^\.?tts/i,

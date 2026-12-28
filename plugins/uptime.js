@@ -24,7 +24,7 @@ module.exports = {
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
                         display_text: 'Visit Website',
-                        url: 'https://abztech.site'
+                        url: 'https://abztech.my.id'
                     })
                 }
             ]

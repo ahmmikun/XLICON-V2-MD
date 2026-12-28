@@ -1,27 +1,10 @@
-const menuLib = require('../lib/menu');
-
 module.exports = {
     name: 'menu2',
     description: 'Interactive menu with essential commands',
-    aliases: ['test'],
+    aliases: ['test', 'menu2'],
 
     async execute(sock, m) {
         try {
-            const prefix = global.BOT_PREFIX || '.';
-            const plugins = menuLib.registryPlugins();
-            const sections = menuLib.buildInteractiveSections(plugins, {
-                prefix,
-                isOwner: !!(m.isOwner || m.isDev),
-            });
-
-            const quickReply = (display_text, command) => ({
-                name: 'quick_reply',
-                buttonParamsJson: JSON.stringify({
-                    display_text,
-                    id: `${prefix}${command}`
-                })
-            });
-
             const msg = generateWAMessageFromContent(
                 m.from,
                 {
@@ -32,30 +15,61 @@ module.exports = {
                         body: {
                             text:
                                 `Tap any button below to execute the command instantly:\n\n` +
-                                `Current prefix: *${prefix}*\n` +
-                                `Commands loaded: *${plugins.length}*\n\n` +
+                                `Current prefix: *${global.BOT_PREFIX}*\n\n` +
                                 `> 「 𝙏𝙞𝙢𝙚 - 𝙏𝙞𝙢𝙚𝙡𝙚𝙨𝙨 」`
                         },
                         footer: {
-                            text: 'ɪɴsᴛᴀɴᴛ ᴄᴍᴅs • abztech.xyz'
+                            text: 'Instant commands • abztech.xyz'
                         },
                         contextInfo: {
                             stanzaId: m.key.id,
                             participant: m.sender,
-                            ...(m.message && Object.keys(m.message).length
-                                ? { quotedMessage: m.message }
-                                : {})
+                            quotedMessage: m.message
                         },
                         nativeFlowMessage: {
                             buttons: [
-                                quickReply('Owner', 'owner'),
-                                quickReply('Alive', 'alive'),
-                                quickReply('Uptime', 'uptime'),
+                                {
+                                    name: 'quick_reply',
+                                    buttonParamsJson: JSON.stringify({
+                                        display_text: 'Owner',
+                                        id: `${global.BOT_PREFIX}owner`
+                                    })
+                                },
+                                {
+                                    name: 'quick_reply',
+                                    buttonParamsJson: JSON.stringify({
+                                        display_text: 'Alive',
+                                        id: `${global.BOT_PREFIX}alive`
+                                    })
+                                },
+                                {
+                                    name: 'quick_reply',
+                                    buttonParamsJson: JSON.stringify({
+                                        display_text: 'Uptime',
+                                        id: `${global.BOT_PREFIX}uptime`
+                                    })
+                                },
                                 {
                                     name: 'single_select',
                                     buttonParamsJson: JSON.stringify({
                                         display_text: 'More',
-                                        sections
+                                        sections: [
+                                            {
+                                                title: 'XLICON v2',
+                                                rows: [
+                                                    {
+                                                        header: 'Ping',
+                                                        title: 'Check Bot Ping',
+                                                        id: `${global.BOT_PREFIX}ping`
+                                                    },
+                                                    {
+                                                        header: 'Menu',
+                                                        title: 'Show Menu',
+                                                        id: `${global.BOT_PREFIX}menu`
+                                                    }
+                                                ]
+                                            }
+                                        ]
                                     })
                                 }
                             ],
@@ -117,7 +131,7 @@ module.exports = {
 
         } catch (error) {
             console.error('Menu2 plugin error:', error);
-            await m.reply('❌ Failed to load the interactive menu. Try .menu instead.');
+            await m.reply(String(error.stack || error));
         }
     }
 };

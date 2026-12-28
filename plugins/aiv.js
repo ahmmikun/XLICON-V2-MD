@@ -14,6 +14,7 @@ async function getTTSBuffer(text, lang = 'en') {
       return Buffer.concat(audioChunks.map(chunk => Buffer.from(chunk.base64, 'base64')));
     }
   } catch (e) {
+    // try direct Google endpoint
   }
 
   try {
@@ -25,6 +26,7 @@ async function getTTSBuffer(text, lang = 'en') {
     });
     if (res.data) return Buffer.from(res.data);
   } catch (e) {
+    // try worker
   }
 
   try {

@@ -7,7 +7,7 @@ module.exports = {
     description: 'Change the command prefix (Owner only)',
 
     async execute(sock, m, args) {
-        if (!(m.isOwner || m.isDev)) {
+        if (!global.owners.includes(m.sender)) {
             return m.reply('❌ You are not allowed to change the prefix.');
         }
 

@@ -1,4 +1,4 @@
-const yts = require('../lib/yts');
+const yts = require('yt-search');
 
 module.exports = {
     name: 'ytsearch',
