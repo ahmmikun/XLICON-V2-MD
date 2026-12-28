@@ -25,7 +25,6 @@ const { sendButtons, sendInteractiveMessage } = require('gifted-btns');
 const { getSession } = require('./lib/fetchSession.js')
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadMediaMessage, generateWAMessageContent, generateWAMessageFromContent, generateMessageID, prepareWAMessageMedia, fetchLatestWaWebVersion, proto, generateProfilePicture, Browsers } = require('@whiskeysockets/baileys');
 const serializeMessage = require('./handler.js');
-const { checkGlobalCooldown, checkPluginCooldown } = require('./lib/cooldown.js');
 const JimpImport = require('jimp');
 
 const Jimp =
@@ -126,31 +125,17 @@ async function loadPrefix() {
         }
     }
 
-    console.log(`[WA] Command prefix: "${global.BOT_PREFIX}"`);
-
     try {
+        // Placed it here, lets hope it works
         await ensureSession();
     } catch (err) {
-        console.error('[session] failed:', err.message, '— continuing without a fetched session (QR/pairing on port 8000 will be used)');
+        console.error('[session] failed:', err.message);
     }
 
     await startBot();
 }
 
 async function startBot() {
-    if (isConnecting) {
-        console.log('[WA] startBot already in progress, skipping duplicate start');
-        return;
-    }
-    if (sock) {
-        try { sock.end(undefined); } catch {}
-        sock = null;
-    }
-    if (presenceInterval) {
-        clearInterval(presenceInterval);
-        presenceInterval = null;
-    }
-
     console.log('Starting WhatsApp Bot...');
     isConnecting = true;
 
@@ -223,7 +208,6 @@ async function startBot() {
                     : 0;
 
                 const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
-                console.log(`[WA] Connection closed (status ${statusCode})${shouldReconnect ? ', reconnecting...' : ' — logged out, clearing session'}`);
 
                 if (shouldReconnect) {
                     setTimeout(async () => await startBot(), 3000);
@@ -237,7 +221,6 @@ async function startBot() {
                 botStatus = 'connected';
                 isConnecting = false;
                 latestQR = '';
-                console.log('[WA] Connected as', sock.user?.id, '| prefix:', global.BOT_PREFIX);
 
                 if (!state.creds?.registered) {
                     state.creds.registered = true;
@@ -312,16 +295,11 @@ async function startBot() {
                     try {
                         const plugin = require(path.join(pluginPath, file));
                         if (plugin.name && typeof plugin.execute === 'function') {
-                            const register = (command) => {
-                                const key = String(command).toLowerCase();
-                                if (plugins.has(key) && plugins.get(key) !== plugin) {
-                                    console.warn(`[plugins] duplicate command ".${key}" in ${file} (${plugin.name}) overwrites an earlier registration`);
-                                }
-                                plugins.set(key, plugin);
-                            };
-                            register(plugin.name);
+                            plugins.set(plugin.name.toLowerCase(), plugin);
                             if (Array.isArray(plugin.aliases)) {
-                                plugin.aliases.forEach(register);
+                                plugin.aliases.forEach(alias => {
+                                    plugins.set(alias.toLowerCase(), plugin);
+                                });
                             }
                             console.log(`Loaded plugin: ${plugin.name}`);
                         } else {
@@ -332,9 +310,6 @@ async function startBot() {
                     }
                 }
                 console.log(`Total plugins loaded: ${plugins.size}`);
-                // Exposed for .menu / .menu2 / .cmdinfo so they render from the
-                // live registry instead of hardcoded command lists.
-                global.pluginRegistry = plugins;
             } catch (error) {
                 console.error('Error loading plugins:', error);
             }
@@ -389,61 +364,37 @@ async function startBot() {
             for (const rawMsg of messages || []) {
                 if (!rawMsg?.message) continue;
 
-                try {
-                    const m = await serializeMessage(sock, rawMsg);
+                const m = await serializeMessage(sock, rawMsg);
 
-                    let blocked = false;
-                    for (const plugin of new Set(plugins.values())) {
-                        if (typeof plugin.onMessage === 'function') {
-                            try {
-                                const result = await plugin.onMessage(sock, m);
-                                if (result === true) {
-                                    blocked = true;
-                                    break;
-                                }
-                            } catch (err) {
-                                console.error(`onMessage error (${plugin.name}):`, err);
+                let blocked = false;
+                for (const plugin of new Set(plugins.values())) {
+                    if (typeof plugin.onMessage === 'function') {
+                        try { 
+                            const result = await plugin.onMessage(sock, m);
+                            if (result === true) {
+                                blocked = true;
+                                break;
                             }
+                        } catch (err) { 
+                            console.error(`onMessage error (${plugin.name}):`, err); 
                         }
                     }
-                    if (blocked) continue;
+                }
+                if (blocked) continue;
 
-                    if (m.body && m.body.startsWith(global.BOT_PREFIX)) {
-                        const args = m.body.slice(global.BOT_PREFIX.length).trim().split(/\s+/);
-                        const commandName = args.shift().toLowerCase();
-                        const plugin = plugins.get(commandName);
-
-                        console.log(`[cmd] .${commandName} from ${m.sender} in ${m.from}${plugin ? '' : ' (unknown command)'}`);
-                        if (plugin) {
-                            // Cooldowns (ported from Pluto): global 30s per user
-                            // (admins/owners/devs exempt), then the plugin's own
-                            // `cooldown` seconds if it sets one (owners/devs exempt).
-                            if (!(m.isOwner || m.isDev || m.isAdmin)) {
-                                const globalCd = checkGlobalCooldown(m.sender, commandName);
-                                if (!globalCd.ok) {
-                                    await m.reply(`⏳ Slow down! Wait ${globalCd.wait}s`);
-                                    continue;
-                                }
-                            }
-                            const pluginCdSecs = parseInt(plugin.cooldown) || 0;
-                            if (pluginCdSecs > 0 && !(m.isOwner || m.isDev)) {
-                                const pluginCd = checkPluginCooldown(m.sender, plugin.name, pluginCdSecs);
-                                if (!pluginCd.ok) {
-                                    await m.reply(`⏳ Slow down! Wait ${pluginCd.wait}s`);
-                                    continue;
-                                }
-                            }
-
-                            try {
-                                await plugin.execute(sock, m, args);
-                            } catch (err) {
-                                console.error(`Plugin error (${commandName}):`, err);
-                                await m.reply('Error running command.');
-                            }
+                if (m.body && m.body.startsWith(global.BOT_PREFIX)) {
+                    const args = m.body.slice(global.BOT_PREFIX.length).trim().split(/\s+/);
+                    const commandName = args.shift().toLowerCase();
+                    const plugin = plugins.get(commandName);
+            
+                    if (plugin) {
+                        try { 
+                            await plugin.execute(sock, m, args); 
+                        } catch (err) { 
+                            console.error(`Plugin error (${commandName}):`, err); 
+                            await m.reply('Error running command.'); 
                         }
                     }
-                } catch (err) {
-                    console.error('[msg] failed to process message:', err.message);
                 }
             }
         });
