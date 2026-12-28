@@ -3,7 +3,6 @@ const axios = require('axios')
 module.exports = {
     name: 'ai',
     description: 'Ask AI any question',
-    cooldown: 15,
     aliases: ['ask'],
     tags: ['ai'],
     command: /^\.?(ai|ask)/i,
@@ -12,7 +11,13 @@ module.exports = {
         try {
              
               await m.react('🤖');
-            const isOwner = !!m.isOwner
+            const owners = [
+                '25770239992037@lid',
+                '233533763772@s.whatsapp.net',
+                '132779283087413@lid'
+            ]
+
+            const isOwner = owners.includes(m.sender)
 
             if (!args[0] && !m.quoted) {
                 return m.reply(
