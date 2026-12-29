@@ -32,6 +32,7 @@
     "gifted-btns": "^1.0.0",
     "google-tts-api": "^2.0.2",
     "jimp": "^1.6.1",
+    "mp4box": "^0.5.4",
     "node-fetch": "^2.7.0",
     "node-webpmux": "^3.2.1",
     "os": "^0.1.2",
