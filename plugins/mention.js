@@ -8,7 +8,7 @@ module.exports = {
             const owners = ['25770239992037', '233533763772'];
             const isOwnerTagged = owners.some(owner => text.includes(`@${owner}`));
             if (!isOwnerTagged) return;
-            const audioUrl = 'https://files.catbox.moe/n82azy.mp3';
+            const audioUrl = 'https://sam-cdn.zone.id/files/EewbUGWlNs.mp4';
             const audioResponse = await fetch(audioUrl);
             const audioBuffer = await audioResponse.arrayBuffer();
             const fakeQuoted = {
