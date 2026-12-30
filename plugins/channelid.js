@@ -1,3 +1,4 @@
+
 module.exports = {
     name: 'channelid',
     aliases: ['chid'],
@@ -7,19 +8,60 @@ module.exports = {
     async execute(sock, m, args) {
         try {
             let input = args[0];
+
             if (!input) {
-                return m.reply('ᴘʟᴇᴀsᴇ ᴘʀᴏᴠɪᴅᴇ ᴀ ᴄʜᴀɴɴᴇʟ ɪɴᴠɪᴛᴇ ᴄᴏᴅᴇ.\nᴇxᴀᴍᴘʟᴇ: .ᴄʜᴀɴɴᴇʟɪᴅ 0029VbBu0ULJP21Bq5OFVo43');
-            }
-            if (input.includes('whatsapp.com/channel/')) {
-                input = input.split('channel/')[1].split('?')[0];
+                return m.reply('ᴘʟᴇᴀsᴇ ᴘʀᴏᴠɪᴅᴇ ᴀ ᴄʜᴀɴɴᴇʟ ɪɴᴠɪᴛᴇ ᴄᴏᴅᴇ.');
             }
 
-            const result = await sock.newsletterMetadata('invite', input);
-            
-            m.reply(`📌 ᴄʜᴀɴɴᴇʟ ɪᴅ: ${result.id}`);
+            if (input.includes('whatsapp.com/channel/')) {
+                input = input.split('channel/')[1].split(/[?&#]/)[0];
+            }
+
+            const result = await sock.query({
+                tag: 'iq',
+                attrs: {
+                    id: 'abz' + Date.now(),
+                    type: 'get',
+                    to: 's.whatsapp.net',
+                    xmlns: 'w:mex'
+                },
+                content: [{
+                    tag: 'query',
+                    attrs: {
+                        query_id: '6563316087068696'
+                    },
+                    content: Buffer.from(JSON.stringify({
+                        variables: {
+                            fetch_creation_time: true,
+                            fetch_full_image: true,
+                            fetch_viewer_metadata: true,
+                            input: {
+                                key: input,
+                                type: 'INVITE'
+                            }
+                        }
+                    }))
+                }]
+            });
+
+            const child = result.content?.find(x => x.tag === 'result');
+
+            if (!child?.content) {
+                throw new Error('Empty response');
+            }
+
+            const match = child.content
+                .toString()
+                .match(/(\d{10,30}@newsletter)/);
+
+            if (!match) {
+                throw new Error('Channel ID not found');
+            }
+
+            return m.reply(match[1]);
 
         } catch (err) {
-            m.reply('❌ ɪɴᴠᴀʟɪᴅ ᴄʜᴀɴɴᴇʟ ɪɴᴠɪᴛᴇ ᴄᴏᴅᴇ.');
+            return m.reply('❌ Failed to retrieve channel ID.');
         }
     }
 };
