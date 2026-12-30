@@ -1,4 +1,3 @@
-
 module.exports = {
     name: 'channelid',
     aliases: ['chid'],
