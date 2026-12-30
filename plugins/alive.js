@@ -20,7 +20,7 @@ module.exports = {
             const resized = await img.resize(width, height, { fit: 'cover' });
             const thumb = await resized.toBuffer({ format: 'jpeg', quality: 40 });
 
-            const audioUrl = 'https://eliteprotech-url.zone.id/1787244048021ghdr1r.mp3';
+            const audioUrl = 'https://sam-cdn.zone.id/files/ATXER2HdwD.mp4';
             const audioResponse = await fetch(audioUrl);
             const audioBuffer = await audioResponse.arrayBuffer();
 
