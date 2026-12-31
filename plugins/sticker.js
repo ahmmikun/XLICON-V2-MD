@@ -1,5 +1,3 @@
-
-const STATIC_LIMIT = 100 * 1024;
 const ANIMATED_LIMIT = 500 * 1024;
 
 let pixcorePromise;
@@ -23,9 +21,7 @@ function roundCorners(img, origW, origH) {
         let out;
 
         if (bpp === 4) {
-            out = src instanceof Uint8Array
-                ? new Uint8Array(src)
-                : Uint8Array.from(src);
+            out = new Uint8Array(src);
         } else if (bpp === 3) {
             out = new Uint8Array(w * h * 4);
 
@@ -39,7 +35,10 @@ function roundCorners(img, origW, origH) {
             return { data: src, width: w, height: h };
         }
 
-        let ox = 0, oy = 0, cw = w, ch = h;
+        let ox = 0;
+        let oy = 0;
+        let cw = w;
+        let ch = h;
 
         if (origW > 0 && origH > 0) {
             const scale = Math.min(w / origW, h / origH);
@@ -104,7 +103,10 @@ async function imageToWebp(media) {
     const pix = await loadPixcore();
     const img = await pix.read(media);
 
-    const { width: origW, height: origH } = img.metadata();
+    const {
+        width: origW,
+        height: origH
+    } = img.metadata();
 
     const resized = await img.resize(320, 320, {
         fit: "contain",
@@ -113,7 +115,9 @@ async function imageToWebp(media) {
 
     const rounded = roundCorners(resized, origW, origH);
 
-    return await rounded.webp({ quality: 80 }).toBuffer();
+    return await rounded.webp({
+        quality: 80
+    }).toBuffer();
 }
 
 async function videoToWebp(media) {
@@ -148,13 +152,15 @@ async function videoToWebp(media) {
     }
 
     if (sticker.length > ANIMATED_LIMIT) {
-        throw new Error("Animated sticker exceeds WhatsApp's 500 KB limit.");
+        throw new Error(
+            "Animated sticker exceeds WhatsApp's 500 KB limit."
+        );
     }
 
     return sticker;
 }
 
-async function writeExif(media, metadata) {
+async function writeExif(media, metadata = {}) {
     const pix = await loadPixcore();
 
     let wMedia;
@@ -167,7 +173,7 @@ async function writeExif(media, metadata) {
         wMedia = await videoToWebp(media.data);
     } else {
         throw new Error(
-            `Unsupported media type: ${media.mimetype}`
+            `writeExif: unsupported mimetype "${media.mimetype}"`
         );
     }
 
@@ -216,7 +222,10 @@ module.exports = {
     async execute(sock, m, args) {
         const react = text =>
             sock.sendMessage(m.from, {
-                react: { text, key: m.key }
+                react: {
+                    text,
+                    key: m.key
+                }
             });
 
         const fail = async message => {
@@ -251,27 +260,33 @@ module.exports = {
                 );
             }
 
-            const buffer = await m.quoted.download();
+            const media = await m.quoted.download();
 
-            if (!buffer?.length) {
+            if (!media?.length) {
                 return await fail("Failed to download media!");
             }
 
-            const metadata = parseMetadata(args);
+            const {
+                packname,
+                author,
+                categories
+            } = parseMetadata(args);
 
-            const sticker = await writeExif(
+            const webpBuff = await writeExif(
                 {
-                    data: buffer,
+                    data: media,
                     mimetype: mimeType
                 },
-                metadata
+                {
+                    packname,
+                    author,
+                    categories
+                }
             );
 
-            await sock.sendMessage(
-                m.from,
-                { sticker },
-                { quoted: m }
-            );
+            await sock.sendMessage(m.from, {
+                sticker: webpBuff
+            });
 
             await react("✅");
 
