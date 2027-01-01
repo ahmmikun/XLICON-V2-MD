@@ -1,10 +1,39 @@
-const ANIMATED_LIMIT = 500 * 1024;
-
-let pixcorePromise;
+const pixcorePromise = import("pixcore");
 
 function loadPixcore() {
-    pixcorePromise ??= import("pixcore");
     return pixcorePromise;
+}
+
+function detectMime(buffer) {
+    if (!Buffer.isBuffer(buffer)) {
+        buffer = Buffer.from(buffer);
+    }
+
+    if (
+        buffer[0] === 0xFF &&
+        buffer[1] === 0xD8 &&
+        buffer[2] === 0xFF
+    ) return "image/jpeg";
+
+    if (
+        buffer.toString("ascii", 0, 8) ===
+        "\x89PNG\r\n\x1A\n"
+    ) return "image/png";
+
+    if (
+        buffer.toString("ascii", 0, 4) === "RIFF" &&
+        buffer.toString("ascii", 8, 12) === "WEBP"
+    ) return "image/webp";
+
+    if (
+        buffer.toString("ascii", 0, 4) === "GIF8"
+    ) return "image/gif";
+
+    if (
+        buffer.toString("ascii", 4, 8) === "ftyp"
+    ) return "video/mp4";
+
+    return "application/octet-stream";
 }
 
 function roundCorners(img, origW, origH) {
@@ -60,28 +89,23 @@ function roundCorners(img, origW, origH) {
 
         const r2 = radius * radius;
 
-        const x0 = ox;
-        const y0 = oy;
-        const x1 = ox + cw;
-        const y1 = oy + ch;
-
-        for (let y = y0; y < y1; y++) {
-            for (let x = x0; x < x1; x++) {
+        for (let y = oy; y < oy + ch; y++) {
+            for (let x = ox; x < ox + cw; x++) {
                 let cx = -1;
                 let cy = -1;
 
-                if (x < x0 + radius && y < y0 + radius) {
-                    cx = x0 + radius;
-                    cy = y0 + radius;
-                } else if (x >= x1 - radius && y < y0 + radius) {
-                    cx = x1 - radius;
-                    cy = y0 + radius;
-                } else if (x < x0 + radius && y >= y1 - radius) {
-                    cx = x0 + radius;
-                    cy = y1 - radius;
-                } else if (x >= x1 - radius && y >= y1 - radius) {
-                    cx = x1 - radius;
-                    cy = y1 - radius;
+                if (x < ox + radius && y < oy + radius) {
+                    cx = ox + radius;
+                    cy = oy + radius;
+                } else if (x >= ox + cw - radius && y < oy + radius) {
+                    cx = ox + cw - radius;
+                    cy = oy + radius;
+                } else if (x < ox + radius && y >= oy + ch - radius) {
+                    cx = ox + radius;
+                    cy = oy + ch - radius;
+                } else if (x >= ox + cw - radius && y >= oy + ch - radius) {
+                    cx = ox + cw - radius;
+                    cy = oy + ch - radius;
                 }
 
                 if (cx >= 0) {
@@ -123,65 +147,50 @@ async function imageToWebp(media) {
 async function videoToWebp(media) {
     const pix = await loadPixcore();
 
-    let sticker;
+    const clip = await pix.read(media);
 
-    const settings = [
-        { fps: 15, quality: 60 },
-        { fps: 10, quality: 40 },
-        { fps: 8, quality: 20 }
-    ];
+    const resized = clip.resize(512, 512, {
+        fit: "contain",
+        background: [0, 0, 0, 0]
+    });
 
-    for (const { fps, quality } of settings) {
-        const clip = await pix.read(media, {
-            start: 0,
-            duration: 5,
-            fps,
-            maxSize: 512
-        });
-
-        clip.resize(512, 512, {
-            fit: "contain",
-            background: [0, 0, 0, 0]
-        });
-
-        sticker = await clip.webp({ quality }).toBuffer();
-
-        if (sticker.length <= ANIMATED_LIMIT) {
-            break;
-        }
-    }
-
-    if (sticker.length > ANIMATED_LIMIT) {
-        throw new Error(
-            "Animated sticker exceeds WhatsApp's 500 KB limit."
-        );
-    }
-
-    return sticker;
+    return await resized.webp({
+        quality: 80
+    }).toBuffer();
 }
 
 async function writeExif(media, metadata = {}) {
     const pix = await loadPixcore();
 
-    let wMedia;
+    const buffer = Buffer.from(media.data);
+    const detectedMime = detectMime(buffer);
 
-    if (/webp/i.test(media.mimetype)) {
-        wMedia = media.data;
-    } else if (/image/i.test(media.mimetype)) {
-        wMedia = await imageToWebp(media.data);
-    } else if (/video/i.test(media.mimetype)) {
-        wMedia = await videoToWebp(media.data);
+    let webp;
+
+    if (detectedMime === "image/webp") {
+        webp = buffer;
+    } else if (
+        detectedMime === "image/png" ||
+        detectedMime === "image/jpeg"
+    ) {
+        webp = await imageToWebp(buffer);
+    } else if (
+        detectedMime === "video/mp4" ||
+        detectedMime === "image/gif"
+    ) {
+        webp = await videoToWebp(buffer);
     } else {
         throw new Error(
-            `writeExif: unsupported mimetype "${media.mimetype}"`
+            `Unsupported input format: ${detectedMime}. ` +
+            "Pixcore requires PNG, JPEG or WebP input."
         );
     }
 
     if (!metadata.packname && !metadata.author) {
-        return wMedia;
+        return webp;
     }
 
-    const img = await pix.read(wMedia);
+    const img = await pix.read(webp);
 
     return await img.toBuffer({
         format: "webp",
@@ -238,8 +247,7 @@ module.exports = {
 
             if (!m.quoted) {
                 return await fail(
-                    "Reply to an image, GIF or video with .sticker\n\n" +
-                    "Example: .sticker"
+                    "Reply to an image, GIF or video with .sticker"
                 );
             }
 
@@ -248,17 +256,6 @@ module.exports = {
                 m.quoted.mimetype ||
                 ""
             ).toLowerCase();
-
-            const supported =
-                mimeType.includes("image") ||
-                mimeType.includes("video") ||
-                mimeType.includes("sticker");
-
-            if (!supported) {
-                return await fail(
-                    "Please reply to an image, video or sticker."
-                );
-            }
 
             const media = await m.quoted.download();
 
