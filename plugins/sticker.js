@@ -5,10 +5,6 @@ function loadPixcore() {
 }
 
 function detectMime(buffer) {
-    if (!Buffer.isBuffer(buffer)) {
-        buffer = Buffer.from(buffer);
-    }
-
     if (
         buffer[0] === 0xFF &&
         buffer[1] === 0xD8 &&
@@ -146,7 +142,6 @@ async function imageToWebp(media) {
 
 async function videoToWebp(media) {
     const pix = await loadPixcore();
-
     const clip = await pix.read(media);
 
     const resized = clip.resize(512, 512, {
@@ -181,8 +176,7 @@ async function writeExif(media, metadata = {}) {
         webp = await videoToWebp(buffer);
     } else {
         throw new Error(
-            `Unsupported input format: ${detectedMime}. ` +
-            "Pixcore requires PNG, JPEG or WebP input."
+            `Unsupported input format: ${detectedMime}`
         );
     }
 
@@ -242,6 +236,8 @@ module.exports = {
             return m.reply(message);
         };
 
+        let debug = {};
+
         try {
             await react("⏳");
 
@@ -262,6 +258,16 @@ module.exports = {
             if (!media?.length) {
                 return await fail("Failed to download media!");
             }
+
+            const buffer = Buffer.from(media);
+            const detectedMime = detectMime(buffer);
+
+            debug = {
+                originalMime: mimeType,
+                detectedMime,
+                bufferSize: buffer.length,
+                isBuffer: Buffer.isBuffer(media)
+            };
 
             const {
                 packname,
@@ -288,13 +294,28 @@ module.exports = {
             await react("✅");
 
         } catch (err) {
-            console.error("Sticker Creation Error:", err);
-
             await react("❌").catch(() => {});
 
-            await m.reply(
-                "Failed to create sticker: " + err.message
-            );
+            const errorDetails = [
+                "❌ STICKER CREATION FAILED",
+                "",
+                "Message:",
+                String(err?.message || err),
+                "",
+                "Name:",
+                String(err?.name || "Unknown"),
+                "",
+                "Original Error:",
+                String(err?.cause?.message || err?.cause || "None"),
+                "",
+                "Stack Trace:",
+                String(err?.stack || "Unavailable"),
+                "",
+                "Media Debug:",
+                JSON.stringify(debug, null, 2)
+            ].join("\n");
+
+            await m.reply(errorDetails);
         }
     }
 };
