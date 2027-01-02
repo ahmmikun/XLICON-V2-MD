@@ -1,6 +1,6 @@
 const axios = require('axios');
 const pix = require('pixcore');
-const yts = require('yt-search');
+const yts = require('../lib/yts');
 
 module.exports = {
 name: 'play',
